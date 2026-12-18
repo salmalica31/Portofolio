@@ -326,6 +326,24 @@
     </div>
   </div>
 
+  <div class="login-overlay" id="recoveryOverlay" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
+    <div class="login-card">
+      <div class="eyebrow">Account recovery</div>
+      <h2 id="recoveryTitle">Set a new password</h2>
+      <p>Enter and confirm a new password for your portfolio admin account.</p>
+      <form id="recoveryForm">
+        <label for="newAdminPassword">New password</label>
+        <input id="newAdminPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+        <label for="confirmAdminPassword">Confirm new password</label>
+        <input id="confirmAdminPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Re-enter your new password">
+        <div class="login-actions">
+          <button class="btn btn-primary" id="saveNewPassword" type="submit">Save new password</button>
+        </div>
+        <p id="recoveryMessage" role="status" style="display:none;margin:12px 0 0"></p>
+      </form>
+    </div>
+  </div>
+
   <div class="editor-overlay" id="editorOverlay" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
     <div class="editor">
       <div class="editor-top">
@@ -397,6 +415,10 @@
     const adminLoginForm = document.getElementById('adminLoginForm');
     const adminPasswordInput = document.getElementById('adminPassword');
     const loginError = document.getElementById('loginError');
+    const recoveryOverlay = document.getElementById('recoveryOverlay');
+    const recoveryForm = document.getElementById('recoveryForm');
+    const recoveryMessage = document.getElementById('recoveryMessage');
+    let isPasswordRecovery = false;
 
     // Supabase connection: publishable key is intended for browser use.
     const SUPABASE_URL = 'https://wiyhqglslilzcdfmkams.supabase.co';
@@ -420,6 +442,12 @@
       const { data, error } = await sb.auth.getSession();
       if (error) console.error('Session check failed:', error.message);
       const loggedIn = !!data?.session;
+      if (isPasswordRecovery && loggedIn) {
+        hideAdminControls();
+        recoveryOverlay.classList.add('show');
+        setTimeout(() => document.getElementById('newAdminPassword').focus(), 50);
+        return;
+      }
       if (loggedIn) {
         showAdminControls();
         await loadPortfolioFromSupabase();
@@ -452,9 +480,59 @@
     document.getElementById('cancelAdminLogin').addEventListener('click', closeLogin);
     loginOverlay.addEventListener('click', e => { if (e.target === loginOverlay) closeLogin(); });
     sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        isPasswordRecovery = true;
+        hideAdminControls();
+        loginOverlay.classList.remove('show');
+        recoveryOverlay.classList.add('show');
+        setTimeout(() => document.getElementById('newAdminPassword').focus(), 50);
+        return;
+      }
       if (!session) hideAdminControls();
-      else showAdminControls();
+      else if (!isPasswordRecovery) showAdminControls();
     });
+
+    recoveryForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      recoveryMessage.style.display = 'none';
+      const newPassword = document.getElementById('newAdminPassword').value;
+      const confirmPassword = document.getElementById('confirmAdminPassword').value;
+      if (newPassword.length < 8) {
+        recoveryMessage.textContent = 'Password must contain at least 8 characters.';
+        recoveryMessage.style.color = '#ff8f9a';
+        recoveryMessage.style.display = 'block';
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        recoveryMessage.textContent = 'The passwords do not match. Please try again.';
+        recoveryMessage.style.color = '#ff8f9a';
+        recoveryMessage.style.display = 'block';
+        return;
+      }
+      const saveButton = document.getElementById('saveNewPassword');
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving...';
+      const { error } = await sb.auth.updateUser({ password: newPassword });
+      saveButton.disabled = false;
+      saveButton.textContent = 'Save new password';
+      if (error) {
+        recoveryMessage.textContent = 'Could not update password: ' + error.message;
+        recoveryMessage.style.color = '#ff8f9a';
+        recoveryMessage.style.display = 'block';
+        return;
+      }
+      recoveryMessage.textContent = 'Password updated successfully. Please log in with your new password.';
+      recoveryMessage.style.color = '#83d9c7';
+      recoveryMessage.style.display = 'block';
+      await sb.auth.signOut();
+      isPasswordRecovery = false;
+      recoveryOverlay.classList.remove('show');
+      loginOverlay.classList.add('show');
+      loginError.textContent = 'Password updated. Please log in with your new password.';
+      loginError.style.display = 'block';
+      recoveryForm.reset();
+    });
+
     checkAdminSession();
     const projectDefinitions = [
       { title:'Blooms&Co. Florist Buket', date:'January – July 2026', type:'UI/UX Design', description:'UI/UX design for a web-based e-commerce application for a flower bouquet business.' },
