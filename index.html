@@ -333,7 +333,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" id="adminLogout" type="button">Log out</button><button class="btn btn-secondary" id="closeEditor" type="button">Close ✕</button></div>
       </div>
       <div class="editor-note">
-        Changes are saved to sb. Profile, education, experience, projects, skills, and certifications are shared with every visitor. Image uploads are stored in sb Storage. Save after editing.
+        Changes are saved to Supabase. Profile, education, experience, projects, skills, and certifications are shared with every visitor. Image uploads are stored in Supabase Storage. Save after editing.
       </div>
       <form id="portfolioForm">
         <h3>Profile</h3>
@@ -376,7 +376,7 @@
   </div>
 
   <footer><div class="wrap footer-inner"><span>© <span id="year"></span> Salma Alica</span><span>Pekanbaru, Indonesia · Front-End Development & UI/UX Design</span></div></footer>
-  <script src="https://cdn.jsdelivr.net/npm/@sb/sb-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const menuBtn = document.getElementById('menuBtn');
     const navLinks = document.getElementById('navLinks');
@@ -398,8 +398,8 @@
     const adminPasswordInput = document.getElementById('adminPassword');
     const loginError = document.getElementById('loginError');
 
-    // sb connection: publishable key is intended for browser use.
-    const SUPABASE_URL = 'https://wiyhqglslilzcdfmkams.supabase.co';
+    // Supabase connection: publishable key is intended for browser use.
+    const SUPABASE_URL = 'https://wiyhqglslilzcdfmkams.sb.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_ZCCSZ4Htc2qjTkHBD5nYag__lN3vpH0';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
@@ -422,11 +422,11 @@
       const loggedIn = !!data?.session;
       if (loggedIn) {
         showAdminControls();
-        await loadPortfolioFromsb();
+        await loadPortfolioFromSupabase();
       } else {
         hideAdminControls();
-        // Public visitors also load the latest published content from sb.
-        await loadPortfolioFromsb();
+        // Public visitors also load the latest published content from Supabase.
+        await loadPortfolioFromSupabase();
         if (new URLSearchParams(window.location.search).get('admin') === '1') {
           loginOverlay.classList.add('show');
           setTimeout(() => adminPasswordInput.focus(), 50);
@@ -441,12 +441,12 @@
       const password = adminPasswordInput.value;
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) {
-        showLoginError('Login gagal. Periksa email dan password sb kamu.');
+        showLoginError('Login gagal. Periksa email dan password Supabase kamu.');
         return;
       }
       showAdminControls();
       closeLogin();
-      await loadPortfolioFromsb();
+      await loadPortfolioFromSupabase();
       openEditorPanel();
     });
     document.getElementById('cancelAdminLogin').addEventListener('click', closeLogin);
@@ -489,7 +489,7 @@
     };
     const storageKey = 'salmaPortfolioEditor_v1';
 
-    async function loadPortfolioFromsb() {
+    async function loadPortfolioFromSupabase() {
       try {
         const tables = ['portfolio_projects','portfolio_education','portfolio_experience','portfolio_skills','portfolio_certifications'];
         const results = await Promise.all(tables.map(table => sb.from(table).select('*').order('sort_order', {ascending:true}).then(r => ({table,...r}))));
@@ -512,7 +512,7 @@
         if (editorOverlay.classList.contains('show')) populateEditor();
       } catch (err) {
         console.error('Could not load portfolio data:', err);
-        alert('Tidak dapat memuat data sb. Pastikan SQL setup sudah dijalankan dan RLS aktif. Detail: ' + (err.message || err));
+        alert('Tidak dapat memuat data Supabase. Pastikan SQL setup sudah dijalankan dan RLS aktif. Detail: ' + (err.message || err));
       }
     }
 
@@ -646,7 +646,7 @@
     document.getElementById('portfolioForm').addEventListener('submit', async e => {
       e.preventDefault();
       const button=e.submitter||document.querySelector('#portfolioForm button[type="submit"]');
-      const oldText=button?.textContent;if(button){button.disabled=true;button.textContent='Saving to sb...';}
+      const oldText=button?.textContent;if(button){button.disabled=true;button.textContent='Saving to Supabase...';}
       try {
         portfolioData.name=document.getElementById('editName').value.trim();
         portfolioData.location=document.getElementById('editLocation').value.trim();
@@ -665,7 +665,7 @@
         await replaceTableRows('portfolio_experience',portfolioData.experience.filter(x=>!x._remove).map((x,i)=>({position:x.position,organization:x.organization,period:x.period,location:x.location,description:x.description,sort_order:i})));
         await replaceTableRows('portfolio_skills',portfolioData.skills.filter(x=>!x._remove).map((x,i)=>({category:x.category,skill_name:x.skill_name,sort_order:i})));
         await replaceTableRows('portfolio_certifications',portfolioData.certifications.filter(x=>!x._remove).map((x,i)=>({name:x.name,issuer:x.issuer,certification_date:x.certification_date,credential_url:x.credential_url||null,sort_order:i})));
-        await loadPortfolioFromsb();closeEditorPanel();alert('Berhasil disimpan! Semua bagian portofolio sudah diperbarui untuk pengunjung.');
+        await loadPortfolioFromSupabase();closeEditorPanel();alert('Berhasil disimpan! Semua bagian portofolio sudah diperbarui untuk pengunjung.');
       } catch(err){console.error(err);alert('Gagal menyimpan: '+(err.message||err));}
       finally{if(button){button.disabled=false;button.textContent=oldText||'Save changes';}}
     });
